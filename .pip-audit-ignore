@@ -1,0 +1,5 @@
+# pip-audit vulnerabilities to ignore: one ID per line (PYSEC-, GHSA- or CVE-).
+# CI turns each line into `pip-audit --ignore-vuln <ID>`.
+#
+# Example:
+# PYSEC-2024-123   # fixed version not released yet, mitigated by config

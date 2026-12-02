@@ -1,0 +1,197 @@
+# =============================================================================
+# Secrets & credentials — NEVER commit these
+# =============================================================================
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.env
+.envrc
+.secrets
+secrets.*
+!secrets.example.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.csr
+*.der
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+*.ppk
+*.gpg
+*.asc
+.netrc
+.npmrc
+.pypirc
+auth.json
+credentials
+credentials.json
+service-account*.json
+*-credentials.json
+*.kdbx
+.htpasswd
+.aws/
+.azure/
+.gcloud/
+.docker/config.json
+kubeconfig
+*.kubeconfig
+.vault-token
+*.tfvars
+!*.tfvars.example
+
+# =============================================================================
+# Infrastructure state (contains secrets in plain text)
+# =============================================================================
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+.pulumi/
+.serverless/
+.vercel/
+.netlify/
+
+# =============================================================================
+# Databases & dumps
+# =============================================================================
+*.sqlite
+*.sqlite3
+*.db
+*.sql.gz
+*.dump
+dump.sql
+backup/
+*.bak
+
+# =============================================================================
+# Node / JavaScript
+# =============================================================================
+node_modules/
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.next/
+.nuxt/
+.output/
+.svelte-kit/
+.turbo/
+.parcel-cache/
+.vite/
+.cache/
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# =============================================================================
+# PHP / Composer / Laravel
+# =============================================================================
+vendor/
+.phpunit.result.cache
+.phpunit.cache/
+.php-cs-fixer.cache
+.php_cs.cache
+storage/*.key
+storage/logs/
+storage/framework/cache/
+storage/framework/sessions/
+storage/framework/views/
+bootstrap/cache/*.php
+public/hot
+public/storage
+Homestead.json
+Homestead.yaml
+
+# =============================================================================
+# Python
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+.python-version
+*.egg-info/
+*.egg
+.eggs/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.tox/
+.nox/
+.ipynb_checkpoints/
+instance/
+celerybeat-schedule
+
+# =============================================================================
+# Test / coverage / reports
+# =============================================================================
+coverage/
+.coverage
+.coverage.*
+htmlcov/
+.nyc_output/
+junit*.xml
+*.lcov
+*.sarif
+semgrep*.json
+trivy*.json
+gitleaks-report*.json
+
+# =============================================================================
+# Logs & temp
+# =============================================================================
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# =============================================================================
+# OS & editors
+# =============================================================================
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+*.sublime-workspace
+.fleet/
+.history/
+
+# =============================================================================
+# Local tooling
+# =============================================================================
+docker-compose.override.yml
+.claude/settings.local.json

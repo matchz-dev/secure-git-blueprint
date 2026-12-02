@@ -1,0 +1,7 @@
+# Paths Semgrep should skip (gitignore syntax). Files in .gitignore are already skipped.
+# To silence a single finding inline instead, add a `// nosemgrep: <rule-id>` comment.
+#
+# Example:
+# tests/fixtures/
+# public/vendor/
+# *.min.js

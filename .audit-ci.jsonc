@@ -1,0 +1,11 @@
+// npm audit config, read by audit-ci (https://github.com/IBM/audit-ci).
+// Fails CI on high/critical advisories that are not allowlisted below.
+{
+  "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
+  "high": true,
+  "allowlist": [
+    // Example: ignore one advisory everywhere, or only via one dependency path
+    // "GHSA-xxxx-xxxx-xxxx",
+    // "GHSA-yyyy-yyyy-yyyy|some-dev-tool>vulnerable-pkg"
+  ]
+}

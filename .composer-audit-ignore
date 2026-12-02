@@ -1,0 +1,7 @@
+# Composer advisories to ignore: one ID per line (CVE-, GHSA- or PKSA-).
+# CI merges these into composer.json `config.policy.advisories.ignore-id` (Composer 2.10+)
+# before running `composer audit`.
+# You can also put them straight into composer.json instead of using this file.
+#
+# Example:
+# CVE-2024-12345   # dev-only dependency, not shipped

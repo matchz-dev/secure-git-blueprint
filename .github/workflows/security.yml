@@ -1,0 +1,131 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1" # weekly, catches newly published CVEs in unchanged code
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to commit SHAs (tags can be moved by attackers).
+# Dependabot/Renovate can keep these SHAs up to date.
+
+jobs:
+  detect:
+    name: Detect ecosystems
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.d.outputs.node }}
+      php: ${{ steps.d.outputs.php }}
+      python: ${{ steps.d.outputs.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: d
+        # shortcut: only checks the repo root, add paths here for monorepos
+        run: |
+          [ -f package-lock.json ] && echo "node=true" >> "$GITHUB_OUTPUT"
+          [ -f composer.lock ] && echo "php=true" >> "$GITHUB_OUTPUT"
+          { [ -f requirements.txt ] || [ -f pyproject.toml ]; } && echo "python=true" >> "$GITHUB_OUTPUT"
+          true
+
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install semgrep==1.187.0
+      # Uses .semgrepignore. Add more rulesets with extra --config flags (e.g. p/php, p/nodejs, p/python).
+      - run: semgrep scan --config p/default --error --metrics=off
+
+  trivy:
+    name: Trivy (deps, secrets, IaC)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+  npm-audit:
+    name: npm audit
+    needs: detect
+    if: needs.detect.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+      # audit-ci wraps `npm audit` and reads the allowlist from .audit-ci.jsonc
+      - run: npx --yes audit-ci@7.1.0 --config .audit-ci.jsonc
+
+  composer-audit:
+    name: composer audit
+    needs: detect
+    if: needs.detect.outputs.php == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+      - name: Apply .composer-audit-ignore
+        # composer audit has no --ignore flag, so merge IDs into composer.json (CI copy only)
+        run: |
+          ids=$(awk '{sub(/#.*/,""); gsub(/[ \t\r]/,"")} NF' .composer-audit-ignore | jq -R . | jq -sc .)
+          if [ "$ids" != "[]" ]; then
+            jq --argjson ids "$ids" '.config.policy.advisories["ignore-id"] += $ids' composer.json > composer.tmp
+            mv composer.tmp composer.json
+          fi
+      - run: composer audit --locked --abandoned=report
+
+  pip-audit:
+    name: pip-audit
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install pip-audit==2.10.1
+      - name: Run pip-audit
+        run: |
+          mapfile -t ignores < <(awk '{sub(/#.*/,""); gsub(/[ \t\r]/,"")} NF {print "--ignore-vuln"; print $0}' .pip-audit-ignore)
+          if [ -f requirements.txt ]; then
+            pip-audit --strict -r requirements.txt "${ignores[@]}"
+          else
+            pip-audit --strict . "${ignores[@]}"
+          fi

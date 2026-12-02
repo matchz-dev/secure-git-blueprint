@@ -1,0 +1,12 @@
+# Gitleaks config — extends the built-in ruleset.
+# Docs: https://github.com/gitleaks/gitleaks#configuration
+title = "gitleaks config"
+
+[extend]
+useDefault = true
+
+# Example: allowlist paths or known-safe values (prefer fixing the leak first!)
+# [[allowlists]]
+# description = "Test fixtures with fake keys"
+# paths = ['''tests/fixtures/.*''']
+# regexes = ['''EXAMPLE_FAKE_KEY_[A-Z0-9]+''']

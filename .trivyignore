@@ -1,0 +1,9 @@
+# Trivy findings to ignore: one vulnerability / misconfig / secret ID per line.
+# Put the reason on the line above, and add an expiry so ignores don't live forever.
+# Docs: https://trivy.dev/latest/docs/configuration/filtering/
+#
+# Example:
+# # Not reachable: we don't use the affected API
+# CVE-2024-12345 exp:2027-01-31
+# # Dockerfile runs as root on purpose (init container)
+# AVD-DS-0002

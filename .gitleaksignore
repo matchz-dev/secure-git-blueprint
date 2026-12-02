@@ -1,0 +1,6 @@
+# Gitleaks finding fingerprints to ignore (one per line).
+# Copy the "Fingerprint" from gitleaks output. Rotate real secrets instead of ignoring them!
+# Format: <commit>:<file>:<rule-id>:<line>   (or <file>:<rule-id>:<line> for staged/uncommitted)
+#
+# Example:
+# tests/fixtures/config.php:generic-api-key:12
