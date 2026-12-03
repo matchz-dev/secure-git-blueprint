@@ -3,7 +3,7 @@
 A blueprint repository with security guardrails built in:
 
 - **Local:** a [gitleaks](https://github.com/gitleaks/gitleaks) pre-commit hook that blocks commits containing secrets.
-- **CI:** a GitHub Actions security pipeline running Semgrep, Trivy, npm audit, composer audit, pip-audit, govulncheck and cargo audit.
+- **CI:** a GitHub Actions security pipeline running Gitleaks, Semgrep, Trivy, npm audit, composer audit, pip-audit, govulncheck and cargo audit. Gitleaks runs in CI too, so secrets are still caught when someone skips or never installs the local hook.
 - **Hygiene:** a strict `.gitignore` and an ignore file for every scanner, empty by default, so you can extend them as you go.
 
 ## What's in here
@@ -80,7 +80,7 @@ git rm --cached leak-test.txt && rm leak-test.txt
 
 - **A real secret:** remove it from the file, then rotate it. Assume anything that reached a commit is compromised.
 - **A false positive:** copy the `Fingerprint:` line from the output into `.gitleaksignore`, or add a path/regex allowlist to `.gitleaks.toml`.
-- `git commit --no-verify` skips the hook. Avoid it. CI scans for secrets anyway (Trivy), so a skipped hook still gets caught, just later and after the secret has been pushed.
+- `git commit --no-verify` skips the hook. Avoid it. The CI Gitleaks job scans the full git history anyway, so a skipped hook still gets caught, but only after the secret has been pushed. At that point it must be rotated.
 
 ### Alternative: the pre-commit framework
 
@@ -102,6 +102,7 @@ Then run `pre-commit install`.
 
 | Job | Tool | Runs when | Fails on |
 | --- | --- | --- | --- |
+| Gitleaks | [gitleaks](https://github.com/gitleaks/gitleaks) over the full git history, the server-side twin of the pre-commit hook | always | any secret in any commit |
 | Semgrep (SAST) | [Semgrep](https://semgrep.dev) `p/default` ruleset | always | any finding |
 | Trivy | [Trivy](https://trivy.dev) filesystem scan: dependencies, secrets, IaC misconfigs (Dockerfile, Terraform, k8s…) | always | HIGH/CRITICAL with a fix available |
 | npm audit | `npm audit` via audit-ci | `package-lock.json` exists | high/critical |
@@ -116,6 +117,7 @@ Notes:
 
 - **Lockfiles only in the repo root.** For a monorepo, extend the `detect` job and add `working-directory:` to the audit jobs.
 - **pip-audit** prefers `requirements.txt`. If you only have `pyproject.toml`, it builds the project in a temporary virtualenv. Pinned requirements (`pip freeze` or `uv pip compile`) give the most accurate results.
+- **Gitleaks** scans every commit, not just the latest files. Deleting a secret in a follow-up commit does **not** make the job pass, because the secret is still in history. Rotate it, then add the fingerprint from the job log (`<commit>:<file>:<rule>:<line>`) to `.gitleaksignore`. Gitleaks runs from a checksum-verified binary rather than `gitleaks-action`, which needs a paid license key for organization accounts.
 - **govulncheck** traces your call graph, so it only fails on vulnerable functions you actually reach. Vulnerable modules you import but never call show up in the log without failing the job. Trivy still reports those at the module level.
 - **Rust:** commit `Cargo.lock`, even for libraries, otherwise cargo audit is skipped.
 - **Semgrep rules:** add language packs with extra `--config` flags, e.g. `--config p/php --config p/nodejs --config p/python`. To use Semgrep AppSec Platform instead, replace the command with `semgrep ci` and add a `SEMGREP_APP_TOKEN` secret.
@@ -132,7 +134,7 @@ Each ignore file ships with only a commented-out example, so nothing is ignored 
 
 | Tool | Where | Entry looks like |
 | --- | --- | --- |
-| gitleaks | `.gitleaksignore` | `path/to/file.php:generic-api-key:12` (the fingerprint from the output) |
+| gitleaks | `.gitleaksignore` | the `Fingerprint:` from the output: `path/to/file.php:generic-api-key:12` (hook) or `<commit>:path/to/file.php:generic-api-key:12` (CI) |
 | gitleaks | `.gitleaks.toml` | `[[allowlists]]` with `paths` / `regexes` |
 | Semgrep | `.semgrepignore` | `tests/fixtures/`, or inline `// nosemgrep: <rule-id>` |
 | Trivy | `.trivyignore` | `CVE-2024-12345 exp:2027-01-31` |
