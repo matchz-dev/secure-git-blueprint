@@ -3,7 +3,7 @@
 A blueprint repository with security guardrails built in:
 
 - **Local:** a [gitleaks](https://github.com/gitleaks/gitleaks) pre-commit hook that blocks commits containing secrets.
-- **CI:** a GitHub Actions security pipeline running Semgrep, Trivy, npm audit, composer audit and pip-audit.
+- **CI:** a GitHub Actions security pipeline running Semgrep, Trivy, npm audit, composer audit, pip-audit, govulncheck and cargo audit.
 - **Hygiene:** a strict `.gitignore` and an ignore file for every scanner, empty by default, so you can extend them as you go.
 
 ## What's in here
@@ -20,6 +20,8 @@ A blueprint repository with security guardrails built in:
 | `.audit-ci.jsonc` | npm audit (via [audit-ci](https://github.com/IBM/audit-ci)): advisory allowlist |
 | `.composer-audit-ignore` | composer audit: advisory IDs to ignore |
 | `.pip-audit-ignore` | pip-audit: vulnerability IDs to ignore |
+| `.govulncheck-ignore` | govulncheck: Go vulnerability IDs to ignore |
+| `.cargo/audit.toml` | cargo audit: RustSec advisory IDs to ignore |
 
 ## Using this blueprint
 
@@ -105,13 +107,17 @@ Then run `pre-commit install`.
 | npm audit | `npm audit` via audit-ci | `package-lock.json` exists | high/critical |
 | composer audit | `composer audit` | `composer.lock` exists | any advisory |
 | pip-audit | [pip-audit](https://github.com/pypa/pip-audit), the Python equivalent of npm/composer audit | `requirements.txt` or `pyproject.toml` exists | any known vulnerability |
+| govulncheck | [govulncheck](https://go.dev/doc/tutorial/govulncheck), the official Go vulnerability checker | `go.mod` exists | vulnerabilities your code actually calls |
+| cargo audit | [cargo-audit](https://github.com/rustsec/rustsec/tree/main/cargo-audit) against the RustSec database | `Cargo.lock` exists | any vulnerability (unmaintained/yanked crates only warn) |
 
-The ecosystem jobs are skipped automatically when their lockfile is missing, so the same workflow works for Node, PHP, Python or mixed repos.
+The ecosystem jobs are skipped automatically when their lockfile is missing, so the same workflow works for Node, PHP, Python, Go, Rust or mixed repos.
 
 Notes:
 
 - **Lockfiles only in the repo root.** For a monorepo, extend the `detect` job and add `working-directory:` to the audit jobs.
 - **pip-audit** prefers `requirements.txt`. If you only have `pyproject.toml`, it builds the project in a temporary virtualenv. Pinned requirements (`pip freeze` or `uv pip compile`) give the most accurate results.
+- **govulncheck** traces your call graph, so it only fails on vulnerable functions you actually reach. Vulnerable modules you import but never call show up in the log without failing the job. Trivy still reports those at the module level.
+- **Rust:** commit `Cargo.lock`, even for libraries, otherwise cargo audit is skipped.
 - **Semgrep rules:** add language packs with extra `--config` flags, e.g. `--config p/php --config p/nodejs --config p/python`. To use Semgrep AppSec Platform instead, replace the command with `semgrep ci` and add a `SEMGREP_APP_TOKEN` secret.
 - **Pinned actions:** every third-party action is pinned to a commit SHA, because tags can be moved (this happened to `trivy-action` in 2026). Let Dependabot keep them current: add `.github/dependabot.yml` with the `github-actions` ecosystem.
 - **Permissions:** the workflow only has `contents: read`, and checkout doesn't keep the token around.
@@ -133,8 +139,10 @@ Each ignore file ships with only a commented-out example, so nothing is ignored 
 | npm | `.audit-ci.jsonc` | `"GHSA-xxxx-xxxx-xxxx"` in `allowlist` |
 | Composer | `.composer-audit-ignore` | `CVE-2024-12345  # reason` |
 | Python | `.pip-audit-ignore` | `PYSEC-2024-123  # reason` |
+| Go | `.govulncheck-ignore` | `GO-2024-1234  # reason` |
+| Rust | `.cargo/audit.toml` | `"RUSTSEC-2024-0001",` in `[advisories] ignore` |
 
-`composer audit` and `pip-audit` have no ignore file of their own, so the workflow reads these plain-text files and passes the IDs on: Composer gets them through `config.policy.advisories.ignore-id` (needs Composer 2.10+), pip-audit through `--ignore-vuln`.
+`composer audit`, `pip-audit` and `govulncheck` have no ignore file of their own, so the workflow reads these plain-text files and applies the IDs itself: Composer gets them through `config.policy.advisories.ignore-id` (needs Composer 2.10+), pip-audit through `--ignore-vuln`, and govulncheck's JSON output is filtered against the list.
 
 ## Running the scanners locally
 
@@ -160,4 +168,12 @@ composer audit
 
 ```bash
 pipx run pip-audit -r requirements.txt
+```
+
+```bash
+go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+```
+
+```bash
+cargo install cargo-audit --locked && cargo audit
 ```

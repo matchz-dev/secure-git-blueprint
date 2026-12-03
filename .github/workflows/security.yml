@@ -26,6 +26,8 @@ jobs:
       node: ${{ steps.d.outputs.node }}
       php: ${{ steps.d.outputs.php }}
       python: ${{ steps.d.outputs.python }}
+      go: ${{ steps.d.outputs.go }}
+      rust: ${{ steps.d.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +38,8 @@ jobs:
           [ -f package-lock.json ] && echo "node=true" >> "$GITHUB_OUTPUT"
           [ -f composer.lock ] && echo "php=true" >> "$GITHUB_OUTPUT"
           { [ -f requirements.txt ] || [ -f pyproject.toml ]; } && echo "python=true" >> "$GITHUB_OUTPUT"
+          [ -f go.mod ] && echo "go=true" >> "$GITHUB_OUTPUT"
+          [ -f Cargo.lock ] && echo "rust=true" >> "$GITHUB_OUTPUT"
           true
 
   semgrep:
@@ -129,3 +133,51 @@ jobs:
           else
             pip-audit --strict . "${ignores[@]}"
           fi
+
+  govulncheck:
+    name: govulncheck
+    needs: detect
+    if: needs.detect.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - name: Run govulncheck
+        # Fails only on vulnerabilities your code actually calls, minus .govulncheck-ignore.
+        run: |
+          govulncheck ./... || true # human-readable report for the log
+          ignored=$(awk '{sub(/#.*/,""); gsub(/[ \t\r]/,"")} NF' .govulncheck-ignore | jq -R . | jq -sc .)
+          found=$(govulncheck -format json ./... \
+            | jq -r --argjson ignored "$ignored" \
+                'select(.finding.trace[0].function != null) | .finding.osv | select(IN($ignored[]) | not)' \
+            | sort -u)
+          if [ -n "$found" ]; then
+            echo "::error::Called vulnerabilities not in .govulncheck-ignore:"
+            echo "$found"
+            exit 1
+          fi
+
+  cargo-audit:
+    name: cargo audit
+    needs: detect
+    if: needs.detect.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Rust toolchain is preinstalled on ubuntu-latest
+      - name: Install cargo-audit (prebuilt, checksum-verified)
+        # Much faster than `cargo install`. To upgrade, update the version and the sha256 from the release page.
+        run: |
+          curl -fsSL -o cargo-audit.tgz "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz"
+          echo "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  cargo-audit.tgz" | sha256sum -c -
+          tar -xzf cargo-audit.tgz --strip-components=1 -C "${CARGO_HOME:-$HOME/.cargo}/bin" --wildcards '*/cargo-audit'
+          rm cargo-audit.tgz
+      # Reads ignores from .cargo/audit.toml
+      - run: cargo audit

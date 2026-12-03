@@ -1,0 +1,5 @@
+# govulncheck vulnerabilities to ignore: one ID per line (GO-YYYY-NNNN).
+# govulncheck has no ignore option, so CI filters its JSON output against this file.
+#
+# Example:
+# GO-2024-1234   # only affects Windows, we ship Linux binaries

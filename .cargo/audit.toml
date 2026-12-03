@@ -1,0 +1,7 @@
+# cargo-audit config, read automatically from .cargo/audit.toml.
+# Docs: https://github.com/rustsec/rustsec/blob/main/cargo-audit/audit.toml.example
+[advisories]
+ignore = [
+    # Example:
+    # "RUSTSEC-2024-0001",  # not reachable: we don't use the affected feature
+]
